@@ -1,0 +1,253 @@
+name: Build and Release
+
+on:
+  push:
+    branches:
+      - "**"
+    tags:
+      - "*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+  # Linux amd64
+  build-linux-amd64:
+    name: Build on Ubuntu 22.04 amd64
+    runs-on: ubuntu-22.04
+    container:
+      image: crossdesk/ubuntu20.04:latest
+      options: --user root
+    steps:
+      - name: Extract version number
+        run: |
+          VERSION="${GITHUB_REF##*/}"
+          VERSION_NUM="${VERSION#v}"
+          echo "VERSION_NUM=${VERSION_NUM}" >> $GITHUB_ENV
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build SGHdesk
+        env:
+          XMAKE_GLOBALDIR: /data
+        run: |
+          xmake f --CROSSDESK_VERSION=${VERSION_NUM} --root -y
+          xmake b -vy --root SGHdesk
+
+      - name: Package
+        run: |
+          chmod +x ./scripts/linux/pkg_amd64.sh
+          ./scripts/linux/pkg_amd64.sh ${VERSION_NUM}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sghdesk-linux-amd64
+          path: ${{ github.workspace }}/sghdesk-linux-amd64-*.deb
+          if-no-files-found: error
+
+  # Linux arm64
+  build-linux-arm64:
+    name: Build on Ubuntu 22.04 arm64
+    runs-on: ubuntu-22.04-arm
+    container:
+      image: crossdesk/ubuntu20.04-arm64v8:latest
+      options: --user root
+    steps:
+      - name: Extract version number
+        run: |
+          VERSION="${GITHUB_REF##*/}"
+          VERSION_NUM="${VERSION#v}"
+          echo "VERSION_NUM=${VERSION_NUM}" >> $GITHUB_ENV
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build SGHdesk
+        env:
+          XMAKE_GLOBALDIR: /data
+        run: |
+          xmake f --CROSSDESK_VERSION=${VERSION_NUM} --root -y
+          xmake b -vy --root SGHdesk
+
+      - name: Package
+        run: |
+          chmod +x ./scripts/linux/pkg_arm64.sh
+          ./scripts/linux/pkg_arm64.sh ${VERSION_NUM}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sghdesk-linux-arm64
+          path: ${{ github.workspace }}/sghdesk-linux-arm64-*.deb
+          if-no-files-found: error
+
+  # macOS
+  build-macos:
+    name: Build on macOS (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: macos-15-intel
+            cache-key: intel
+            package_script: ./scripts/macosx/pkg_x64.sh
+          - arch: arm64
+            runner: macos-14
+            cache-key: arm
+            package_script: ./scripts/macosx/pkg_arm64.sh
+
+    steps:
+      - name: Extract version number
+        run: |
+          VERSION="${GITHUB_REF##*/}"
+          VERSION_NUM="${VERSION#v}"
+          echo "VERSION_NUM=${VERSION_NUM}" >> $GITHUB_ENV
+
+      - name: Cache xmake dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.xmake/packages
+          key: ${{ runner.os }}-xmake-deps-${{ matrix.cache-key }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-xmake-deps-${{ matrix.cache-key }}-
+
+      - name: Install xmake
+        run: brew install xmake
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Initialize submodules
+        run: git submodule update --init --recursive
+
+      - name: Build SGHdesk
+        run: |
+          xmake f --CROSSDESK_VERSION=${VERSION_NUM} -y
+          xmake b -vy SGHdesk
+
+      - name: Package SGHdesk app
+        run: |
+          chmod +x ${{ matrix.package_script }}
+          ${{ matrix.package_script }} ${VERSION_NUM}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sghdesk-macos-${{ matrix.arch }}
+          path: sghdesk-macos-${{ matrix.arch }}-*.pkg
+          if-no-files-found: error
+
+  # Windows
+  build-windows-x64:
+    name: Build on Windows x64
+    runs-on: windows-2022
+    env:
+      XMAKE_GLOBALDIR: D:\xmake_global
+    steps:
+      - name: Extract version number
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF -replace '^refs/(tags|heads)/', ''
+          $version = $version -replace '^v', ''
+          $version = $version -replace '/', '-'
+          echo "VERSION_NUM=$version" >> $env:GITHUB_ENV
+
+      - name: Cache xmake dependencies
+        uses: actions/cache@v4
+        with:
+          path: D:\xmake_global\.xmake\packages
+          key: ${{ runner.os }}-xmake-deps-intel-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-xmake-deps-intel-
+
+      - name: Install xmake
+        run: |
+          Invoke-Expression (Invoke-Webrequest 'https://raw.githubusercontent.com/tboox/xmake/master/scripts/get.ps1' -UseBasicParsing).Content
+          echo "C:\Users\runneradmin\xmake" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Initialize submodules
+        run: git submodule update --init --recursive
+
+      - name: Copy nsProcess plugin to NSIS folder
+        run: |
+          $nsisPluginDir = "C:\Program Files (x86)\NSIS\Plugins\x86-unicode"
+          copy "${{ github.workspace }}\scripts\windows\nsProcess.dll" $nsisPluginDir
+
+      - name: Build SGHdesk
+        run: |
+          xmake f --CROSSDESK_VERSION=${{ env.VERSION_NUM }} -y
+          xmake b -vy SGHdesk
+
+      - name: Package installer
+        shell: pwsh
+        run: |
+          cd "${{ github.workspace }}\scripts\windows"
+          makensis /DVERSION=$env:VERSION_NUM nsis_script.nsi
+
+      - name: Package portable
+        shell: pwsh
+        run: |
+          $portableDir = "${{ github.workspace }}\portable"
+          New-Item -ItemType Directory -Force -Path $portableDir | Out-Null
+          Copy-Item "${{ github.workspace }}\build\windows\x64\release\SGHdesk.exe" $portableDir
+          Compress-Archive -Path "$portableDir\*" -DestinationPath "${{ github.workspace }}\sghdesk-win-x64-portable-${{ env.VERSION_NUM }}.zip"
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: sghdesk-win-x64
+          path: ${{ github.workspace }}/scripts/windows/sghdesk-win-x64-*.exe
+          if-no-files-found: error
+
+      - name: Upload portable
+        uses: actions/upload-artifact@v4
+        with:
+          name: sghdesk-win-x64-portable
+          path: ${{ github.workspace }}/sghdesk-win-x64-portable-*.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs:
+      [build-linux-amd64, build-linux-arm64, build-macos, build-windows-x64]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Collect release files
+        run: |
+          mkdir -p release
+          find artifacts -type f -exec cp {} release/ \;
+          ls -lh release/
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: SGHdesk ${{ github.ref_name }}
+          draft: false
+          prerelease: false
+          files: release/*
+          generate_release_notes: false
+          body: |
+            SGHdesk ${{ github.ref_name }} 由 GitHub Actions 自动构建。

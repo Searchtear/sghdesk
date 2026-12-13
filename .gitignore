@@ -1,0 +1,19 @@
+# Xmake cache
+.xmake/
+build/
+
+# build artifacts
+*.exe
+*.pdb
+*.obj
+*.ilk
+
+# local only secrets
+git.txt
+*.local
+
+# MacOS Cache
+.DS_Store
+
+# VSCode cache
+.vscode

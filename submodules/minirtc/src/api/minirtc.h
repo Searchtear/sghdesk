@@ -1,0 +1,213 @@
+#ifndef _MINIRTC_H_
+#define _MINIRTC_H_
+
+#if defined(_MSC_VER)
+#define MINIRTC_API __declspec(dllexport)
+#elif defined(__GNUC__)
+#define MINIRTC_API __attribute__((visibility("default")))
+#else
+#define MINIRTC_API
+#endif
+
+// Backward-compatible alias (prefer MINIRTC_API)
+#define DLLAPI MINIRTC_API
+
+#include <cstddef>
+#include <cstdint>
+
+enum DATA_TYPE { VIDEO = 0, AUDIO, DATA };
+enum ConnectionStatus {
+  Connecting = 0,
+  Connected,
+  Gathering,
+  Disconnected,
+  Failed,
+  Closed,
+  IncorrectPassword,
+  NoSuchTransmissionId
+};
+
+enum SignalStatus {
+  SignalConnecting = 0,
+  SignalConnected,
+  SignalFailed,
+  SignalClosed,
+  SignalReconnecting,
+  SignalServerClosed
+};
+
+enum TraversalMode { P2P = 0, Relay, UnknownMode };
+
+enum VideoQuality { QualityLow = 0, QualityMedium, QualityHigh };
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct {
+  const char* data;
+  size_t size;
+  uint32_t width;
+  uint32_t height;
+  uint64_t captured_timestamp;
+  uint64_t received_timestamp;
+  uint64_t decoded_timestamp;
+  uint64_t rendered_timestamp;
+} XVideoFrame;
+
+typedef struct {
+  uint32_t bitrate;
+  uint32_t rtp_packet_count;
+  float loss_rate;
+} XInboundStats;
+
+typedef struct {
+  uint32_t bitrate;
+  uint32_t rtp_packet_count;
+} XOutboundStats;
+
+typedef struct {
+  XInboundStats video_inbound_stats;
+  XOutboundStats video_outbound_stats;
+  XInboundStats audio_inbound_stats;
+  XOutboundStats audio_outbound_stats;
+  XInboundStats data_inbound_stats;
+  XOutboundStats data_outbound_stats;
+  XInboundStats total_inbound_stats;
+  XOutboundStats total_outbound_stats;
+} XNetTrafficStats;
+
+typedef struct Peer PeerPtr;
+
+typedef void (*OnReceiveBuffer)(const char* data, size_t size,
+                                const char* remote_peer_id,
+                                const size_t remote_peer_id_size,
+                                const char* source_id,
+                                const size_t source_id_size, void* user_data);
+
+typedef void (*OnReceiveVideoFrame)(const XVideoFrame* video_frame,
+                                    const char* remote_peer_id,
+                                    const size_t remote_peer_id_size,
+                                    const char* source_id,
+                                    const size_t source_id_size,
+                                    void* user_data);
+
+typedef void (*OnSignalStatus)(SignalStatus status, const char* peer_id,
+                               const size_t peer_id_size, void* user_data);
+
+typedef void (*OnConnectionStatus)(ConnectionStatus status,
+                                   const char* remote_peer_id,
+                                   const size_t remote_peer_id_size,
+                                   void* user_data);
+
+typedef void (*OnNetStatusReport)(const char* peer_id,
+                                  const size_t peer_id_size, TraversalMode mode,
+                                  const XNetTrafficStats* stats,
+                                  const char* remote_peer_id,
+                                  const size_t remote_peer_id_size,
+                                  void* user_data);
+
+typedef struct {
+  bool use_cfg_file;
+  char cfg_path[256];
+
+  char signal_server_ip[256];
+  int signal_server_port;
+  char stun_server_ip[256];
+  int stun_server_port;
+  char turn_server_ip[256];
+  int turn_server_port;
+  char turn_server_username[256];
+  char turn_server_password[256];
+  char log_path[256];
+  bool hardware_acceleration;
+  bool av1_encoding;
+  bool enable_turn;
+  bool enable_srtp;
+
+  VideoQuality video_quality;
+  // SGHdesk: desktop cadence in frames per second (30, 60, 120 or 144).
+  // 0 keeps the engine default of 60.
+  int video_frame_rate;
+
+  OnReceiveBuffer on_receive_video_buffer;
+  OnReceiveBuffer on_receive_audio_buffer;
+  OnReceiveBuffer on_receive_data_buffer;
+
+  OnReceiveVideoFrame on_receive_video_frame;
+
+  OnSignalStatus on_signal_status;
+  OnConnectionStatus on_connection_status;
+  OnNetStatusReport on_net_status_report;
+
+  const char* user_id;
+  void* user_data;
+} Params;
+
+// Create a Peer instance
+MINIRTC_API PeerPtr* CreatePeer(const Params* params);
+
+// Destroy a Peer instance
+MINIRTC_API void DestroyPeer(PeerPtr** peer_ptr);
+
+// Initialize a Peer instance
+MINIRTC_API int Init(PeerPtr* peer_ptr);
+
+// Join a connection
+MINIRTC_API int JoinConnection(PeerPtr* peer_ptr, const char* transmission_id);
+
+// Leave a connection
+MINIRTC_API int LeaveConnection(PeerPtr* peer_ptr, const char* transmission_id);
+
+// Add media/data streams
+MINIRTC_API int AddVideoStream(PeerPtr* peer_ptr, const char* stream_id);
+
+MINIRTC_API int AddAudioStream(PeerPtr* peer_ptr, const char* stream_id);
+
+MINIRTC_API int AddDataStream(PeerPtr* peer_ptr, const char* stream_id,
+                              bool reliable);
+
+// Send media/data frames to all peers
+MINIRTC_API int SendVideoFrame(PeerPtr* peer_ptr,
+                               const XVideoFrame* video_frame,
+                               const char* stream_id);
+
+MINIRTC_API int SendAudioFrame(PeerPtr* peer_ptr, const char* data, size_t size,
+                               const char* stream_id);
+
+MINIRTC_API int SendDataFrame(PeerPtr* peer_ptr, const char* data, size_t size,
+                              const char* stream_id);
+
+MINIRTC_API int SendReliableDataFrame(PeerPtr* peer_ptr, const char* data,
+                                      size_t size, const char* stream_id);
+
+// Send media/data frames to peer
+MINIRTC_API int SendVideoFrameToPeer(PeerPtr* peer_ptr,
+                                     const XVideoFrame* video_frame,
+                                     const char* stream_id,
+                                     const char* remote_peer_id,
+                                     size_t remote_peer_id_size);
+
+MINIRTC_API int SendAudioFrameToPeer(PeerPtr* peer_ptr, const char* data,
+                                     size_t size, const char* stream_id,
+                                     const char* remote_peer_id,
+                                     size_t remote_peer_id_size);
+
+MINIRTC_API int SendDataFrameToPeer(PeerPtr* peer_ptr, const char* data,
+                                    size_t size, const char* stream_id,
+                                    const char* remote_peer_id,
+                                    size_t remote_peer_id_size);
+
+MINIRTC_API int SendReliableDataFrameToPeer(PeerPtr* peer_ptr, const char* data,
+                                            size_t size, const char* stream_id,
+                                            const char* remote_peer_id,
+                                            size_t remote_peer_id_size);
+
+// Get system time in microseconds
+MINIRTC_API int64_t GetSystemTimeMicros(PeerPtr* peer_ptr);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

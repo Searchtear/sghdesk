@@ -1,0 +1,71 @@
+/*
+ * @Author: DI JUNKUN
+ * @Date: 2025-03-06
+ * Copyright (c) 2025 by DI JUNKUN, All Rights Reserved.
+ */
+
+#ifndef _RESOLUTION_ADAPTER_H_
+#define _RESOLUTION_ADAPTER_H_
+
+#include <vector>
+
+#include "minirtc.h"
+#include "raw_frame.h"
+#include "resolution_bitrate_limits.h"
+
+namespace minirtc {
+
+class ResolutionAdapter {
+ public:
+  ResolutionAdapter(VideoQuality video_quality);
+  ~ResolutionAdapter();
+
+ public:
+  int GetResolution(int target_bitrate, int current_width, int current_height,
+                    int* target_width, int* target_height);
+
+  int ResolutionDowngrade(const XVideoFrame* video_frame, int target_width,
+                          int target_height, XVideoFrame* scaled_frame);
+
+  int ResolutionDowngrade(const RawFrame& video_frame, int target_width,
+                          int target_height, RawFrame& scaled_frame);
+
+ public:
+  // SGHdesk: a resolution tier is only selected when the link can actually
+  // afford it. Upstream scaled the desktop up to a tier's nominal size (a
+  // 1080p screen could be encoded as 2560x1440) and used tiers whose start
+  // thresholds were so low that 1440p was requested on a ~2 Mbps link, which
+  // is why the picture looked soft. The ladder below follows screen-content
+  // bits-per-pixel budgets instead, and GetResolution never upscales.
+  std::vector<ResolutionBitrateLimits> GetBitrateLimits() {
+    if (video_quality_ == QualityHigh) {
+      return {
+          {1280, 720, 4'000'000, 6'000'000, 10'000'000},      // 720p
+          {1920, 1080, 9'000'000, 14'000'000, 22'000'000},    // 1080p
+          {2560, 1440, 18'000'000, 26'000'000, 40'000'000},   // 1440p
+          {3840, 2160, 34'000'000, 50'000'000, 80'000'000},   // 4K
+      };
+    } else if (video_quality_ == QualityMedium) {
+      return {
+          {960, 540, 2'500'000, 4'000'000, 7'000'000},        // 540p
+          {1280, 720, 4'000'000, 6'000'000, 10'000'000},      // 720p
+          {1920, 1080, 9'000'000, 14'000'000, 22'000'000},    // 1080p
+      };
+    } else {
+      return {
+          {640, 360, 1'000'000, 1'800'000, 3'000'000},        // 360p
+          {960, 540, 2'500'000, 4'000'000, 7'000'000},        // 540p
+          {1280, 720, 4'000'000, 6'000'000, 10'000'000},      // 720p
+      };
+    }
+  }
+
+  int SetTargetBitrate(int bitrate);
+
+ private:
+  std::vector<uint8_t> tmp_buffer_;
+  VideoQuality video_quality_;
+};
+}  // namespace minirtc
+
+#endif
