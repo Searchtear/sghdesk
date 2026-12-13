@@ -193,9 +193,13 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-xmake-deps-${{ matrix.cache-key }}-
 
-      - name: Install xmake and openssl
+      - name: Install xmake
+        run: brew install xmake
+
+      - name: Prepare openssl for python dependency
+        if: matrix.arch == 'arm64'
         run: |
-          brew install xmake openssl@3
+          brew install openssl@3
           SSL_PREFIX=$(brew --prefix openssl@3)
           echo "CPPFLAGS=-I${SSL_PREFIX}/include" >> $GITHUB_ENV
           echo "LDFLAGS=-L${SSL_PREFIX}/lib" >> $GITHUB_ENV
