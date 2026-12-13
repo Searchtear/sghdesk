@@ -22,7 +22,7 @@ rm -rf "$DEB_DIR"
 
 mkdir -p "$DEBIAN_DIR" "$BIN_DIR" "$DESKTOP_DIR"
 
-cp build/linux/arm64/release/SGHdesk "$BIN_DIR"
+cp build/linux/arm64/release/SGHdesk "$BIN_DIR/$PKG_NAME"
 chmod +x "$BIN_DIR/$PKG_NAME"
 
 ln -s "$PKG_NAME" "$BIN_DIR/$APP_NAME"
