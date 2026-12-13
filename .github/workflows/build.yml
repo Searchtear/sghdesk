@@ -45,12 +45,20 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Add swap space
+        run: |
+          fallocate -l 8G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=8192
+          chmod 600 /swapfile
+          mkswap /swapfile
+          swapon /swapfile
+          free -h
+
       - name: Build SGHdesk
         env:
           XMAKE_GLOBALDIR: /data
         run: |
           xmake f --CROSSDESK_VERSION=${VERSION_NUM} --root -y
-          xmake b -vy --root SGHdesk
+          xmake b -vyD -j4 --root SGHdesk
 
       - name: Package
         run: |
@@ -94,12 +102,20 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Add swap space
+        run: |
+          fallocate -l 8G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=8192
+          chmod 600 /swapfile
+          mkswap /swapfile
+          swapon /swapfile
+          free -h
+
       - name: Build SGHdesk
         env:
           XMAKE_GLOBALDIR: /data
         run: |
           xmake f --CROSSDESK_VERSION=${VERSION_NUM} --root -y
-          xmake b -vy --root SGHdesk
+          xmake b -vyD -j4 --root SGHdesk
 
       - name: Package
         run: |
