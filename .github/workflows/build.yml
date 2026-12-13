@@ -26,8 +26,19 @@ jobs:
       - name: Extract version number
         run: |
           VERSION="${GITHUB_REF##*/}"
+          SHORT_SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
+          BUILD_DATE=$(TZ=Asia/Shanghai date +%Y%m%d)
           VERSION_NUM="${VERSION#v}"
+          if [[ ! "${VERSION_NUM}" =~ ^[0-9] ]]; then
+            VERSION_NUM="0.0.0-${VERSION_NUM}-${BUILD_DATE}-${SHORT_SHA}"
+          fi
           echo "VERSION_NUM=${VERSION_NUM}" >> $GITHUB_ENV
+
+      - name: Prepare toolchain
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            nasm perl meson ninja-build cmake pkg-config
 
       - name: Checkout code
         uses: actions/checkout@v4
@@ -64,8 +75,19 @@ jobs:
       - name: Extract version number
         run: |
           VERSION="${GITHUB_REF##*/}"
+          SHORT_SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
+          BUILD_DATE=$(TZ=Asia/Shanghai date +%Y%m%d)
           VERSION_NUM="${VERSION#v}"
+          if [[ ! "${VERSION_NUM}" =~ ^[0-9] ]]; then
+            VERSION_NUM="0.0.0-${VERSION_NUM}-${BUILD_DATE}-${SHORT_SHA}"
+          fi
           echo "VERSION_NUM=${VERSION_NUM}" >> $GITHUB_ENV
+
+      - name: Prepare toolchain
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            nasm perl meson ninja-build cmake pkg-config
 
       - name: Checkout code
         uses: actions/checkout@v4
@@ -112,7 +134,12 @@ jobs:
       - name: Extract version number
         run: |
           VERSION="${GITHUB_REF##*/}"
+          SHORT_SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
+          BUILD_DATE=$(TZ=Asia/Shanghai date +%Y%m%d)
           VERSION_NUM="${VERSION#v}"
+          if [[ ! "${VERSION_NUM}" =~ ^[0-9] ]]; then
+            VERSION_NUM="0.0.0-${VERSION_NUM}-${BUILD_DATE}-${SHORT_SHA}"
+          fi
           echo "VERSION_NUM=${VERSION_NUM}" >> $GITHUB_ENV
 
       - name: Cache xmake dependencies
@@ -162,6 +189,11 @@ jobs:
           $version = $env:GITHUB_REF -replace '^refs/(tags|heads)/', ''
           $version = $version -replace '^v', ''
           $version = $version -replace '/', '-'
+          if ($version -notmatch '^[0-9]') {
+            $shortSha = $env:GITHUB_SHA.Substring(0,7)
+            $buildDate = ([System.TimeZoneInfo]::ConvertTimeBySystemTimeZoneId((Get-Date), "China Standard Time")).ToString("yyyyMMdd")
+            $version = "0.0.0-$version-$buildDate-$shortSha"
+          }
           echo "VERSION_NUM=$version" >> $env:GITHUB_ENV
 
       - name: Cache xmake dependencies
@@ -182,6 +214,12 @@ jobs:
 
       - name: Initialize submodules
         run: git submodule update --init --recursive
+
+      - name: Install perl for libaom codegen
+        shell: pwsh
+        run: |
+          choco install strawberryperl -y --no-progress
+          echo "C:\Strawberry\perl\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Copy nsProcess plugin to NSIS folder
         run: |
