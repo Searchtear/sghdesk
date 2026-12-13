@@ -123,6 +123,16 @@ jobs:
           xmake f --CROSSDESK_VERSION=${VERSION_NUM} --root -y
           xmake b -vyD -j4 --root SGHdesk
 
+      - name: Dump package build logs
+        if: failure()
+        run: |
+          df -h /data || true
+          free -h || true
+          find /data/.xmake/cache/packages -name install.txt 2>/dev/null | while read f; do
+            echo "===== $f ====="
+            tail -n 40 "$f"
+          done
+
       - name: Package
         run: |
           chmod +x ./scripts/linux/pkg_arm64.sh
