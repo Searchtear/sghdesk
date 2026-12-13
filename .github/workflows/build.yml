@@ -29,9 +29,10 @@ jobs:
           SHORT_SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
           BUILD_DATE=$(TZ=Asia/Shanghai date +%Y%m%d)
           VERSION_NUM="${VERSION#v}"
-          if [[ ! "${VERSION_NUM}" =~ ^[0-9] ]]; then
-            VERSION_NUM="0.0.0-${VERSION_NUM}-${BUILD_DATE}-${SHORT_SHA}"
-          fi
+          case "${VERSION_NUM}" in
+            [0-9]*) ;;
+            *) VERSION_NUM="0.0.0-${VERSION_NUM}-${BUILD_DATE}-${SHORT_SHA}" ;;
+          esac
           echo "VERSION_NUM=${VERSION_NUM}" >> $GITHUB_ENV
 
       - name: Prepare toolchain
@@ -47,10 +48,12 @@ jobs:
 
       - name: Add swap space
         run: |
-          fallocate -l 8G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=8192
-          chmod 600 /swapfile
-          mkswap /swapfile
-          swapon /swapfile
+          if ! swapon --show | grep -q /swapfile; then
+            fallocate -l 8G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=8192
+            chmod 600 /swapfile
+            mkswap /swapfile
+            swapon /swapfile
+          fi
           free -h
 
       - name: Build SGHdesk
@@ -86,9 +89,10 @@ jobs:
           SHORT_SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
           BUILD_DATE=$(TZ=Asia/Shanghai date +%Y%m%d)
           VERSION_NUM="${VERSION#v}"
-          if [[ ! "${VERSION_NUM}" =~ ^[0-9] ]]; then
-            VERSION_NUM="0.0.0-${VERSION_NUM}-${BUILD_DATE}-${SHORT_SHA}"
-          fi
+          case "${VERSION_NUM}" in
+            [0-9]*) ;;
+            *) VERSION_NUM="0.0.0-${VERSION_NUM}-${BUILD_DATE}-${SHORT_SHA}" ;;
+          esac
           echo "VERSION_NUM=${VERSION_NUM}" >> $GITHUB_ENV
 
       - name: Prepare toolchain
@@ -104,10 +108,12 @@ jobs:
 
       - name: Add swap space
         run: |
-          fallocate -l 8G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=8192
-          chmod 600 /swapfile
-          mkswap /swapfile
-          swapon /swapfile
+          if ! swapon --show | grep -q /swapfile; then
+            fallocate -l 8G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=8192
+            chmod 600 /swapfile
+            mkswap /swapfile
+            swapon /swapfile
+          fi
           free -h
 
       - name: Build SGHdesk
@@ -153,9 +159,10 @@ jobs:
           SHORT_SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
           BUILD_DATE=$(TZ=Asia/Shanghai date +%Y%m%d)
           VERSION_NUM="${VERSION#v}"
-          if [[ ! "${VERSION_NUM}" =~ ^[0-9] ]]; then
-            VERSION_NUM="0.0.0-${VERSION_NUM}-${BUILD_DATE}-${SHORT_SHA}"
-          fi
+          case "${VERSION_NUM}" in
+            [0-9]*) ;;
+            *) VERSION_NUM="0.0.0-${VERSION_NUM}-${BUILD_DATE}-${SHORT_SHA}" ;;
+          esac
           echo "VERSION_NUM=${VERSION_NUM}" >> $GITHUB_ENV
 
       - name: Cache xmake dependencies
