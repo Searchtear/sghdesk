@@ -164,7 +164,11 @@ int Render::LocalWindow() {
 
       ImGui::SameLine();
 
-      if (ImGui::Button(ICON_FA_PEN, ImVec2(local_window_button_width,
+      // The public signal server issues <id>@<password> pairs and refuses to
+      // change the password of an existing id, so editing it would only lock
+      // the account out. Only self-hosted servers support a custom password.
+      if (config_center_->IsSelfHosted() &&
+          ImGui::Button(ICON_FA_PEN, ImVec2(local_window_button_width,
                                             local_window_button_height))) {
         show_reset_password_window_ = true;
       }

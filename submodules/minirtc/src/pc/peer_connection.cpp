@@ -453,11 +453,27 @@ void PeerConnection::ProcessSignal(const std::string& signal) {
                               TraversalMode::UnknownMode, &net_traffic_stats,
                               user_id_.data(), user_id_.size(), user_data_);
         LOG_INFO("Login success with id [{}]", user_id_);
+        re_registered_ = false;
         signal_status_ = SignalStatus::SignalConnected;
         on_signal_status_(SignalStatus::SignalConnected, user_id_.data(),
                           user_id_.size(), user_data_);
       } else if (j["status"].get<std::string>() == "fail") {
         LOG_WARN("Login failed with id [{}]", user_id_);
+        // A rejected identity can never recover: the server only accepts the
+        // exact <id>@<password> pair it issued. Re-register once with an empty
+        // id so the user is not stuck at "disconnected" after editing the
+        // password. Controlled peers ("C-" prefix) must not re-register.
+        if (!re_registered_ && !user_id_with_pwd_.empty() &&
+            user_id_with_pwd_.rfind("C-", 0) != 0) {
+          LOG_WARN(
+              "Identity [{}] is rejected by the signal server, requesting a "
+              "new identity",
+              user_id_);
+          re_registered_ = true;
+          user_id_with_pwd_.clear();
+          user_id_.clear();
+          Login();
+        }
       }
       break;
     }

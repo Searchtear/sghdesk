@@ -175,6 +175,11 @@ class PeerConnection {
   bool offer_peer_ = false;
   std::string user_id_ = "";
   std::string user_id_with_pwd_ = "";
+  // The signal server issues <id>@<password> pairs and never lets a client
+  // change the password of an existing id, so a locally edited password would
+  // keep the account in AUTHENTICATION_FAILED forever. This flag makes the
+  // client fall back to a fresh registration exactly once.
+  bool re_registered_ = false;
   std::string remote_user_id_ = "";
   std::string local_transmission_id_ = "";
   std::string remote_transmission_id_ = "";
