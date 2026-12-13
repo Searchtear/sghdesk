@@ -87,7 +87,7 @@ chmod +x "$DEBIAN_DIR/postinst"
 
 dpkg-deb --build "$DEB_DIR"
 
-OUTPUT_FILE="crossdesk-linux-arm64-$APP_VERSION.deb"
+OUTPUT_FILE="sghdesk-linux-arm64-$APP_VERSION.deb"
 mv "$DEB_DIR.deb" "$OUTPUT_FILE"
 
 rm -rf "$DEB_DIR"
