@@ -130,7 +130,7 @@ jobs:
           free -h || true
           find /data/.xmake/cache/packages -name install.txt 2>/dev/null | while read f; do
             echo "===== $f ====="
-            tail -n 40 "$f"
+            grep -n -B2 -A15 "FAILED" "$f" | tail -n 80 || tail -n 120 "$f"
           done
 
       - name: Package
